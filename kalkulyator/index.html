@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Стоимость тиража · Студия печати</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 1rem; background: #f3f1fa; color: #242135; font: 1rem/1.5 system-ui, sans-serif; }
+    main { max-width: 34rem; margin: 2rem auto; padding: clamp(1.25rem, 5vw, 2.5rem); background: white; border: 1px solid #d5cce6; border-radius: .75rem; }
+    h1 { margin-top: 0; line-height: 1.15; }
+    form, label { display: grid; gap: .75rem; }
+    input, select, button { width: 100%; padding: .65rem; border: 1px solid #6f657e; border-radius: .4rem; font: inherit; }
+    button { background: #543788; color: white; cursor: pointer; }
+    button:disabled { opacity: .7; }
+    :focus-visible { outline: 3px solid #a34a24; outline-offset: 2px; }
+    output:not(:empty) { display: block; margin-top: 1rem; font-weight: 700; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <p>Студия печати</p>
+    <h1>Стоимость тиража</h1>
+    <form action="/api/price" method="get">
+      <label>Изделие
+        <select name="item">
+          <option value="otkrytka">Открытка · 35 ₽</option>
+          <option value="plakat">Плакат · 120 ₽</option>
+          <option value="nakleyka">Наклейка · 20 ₽</option>
+        </select>
+      </label>
+      <label>Тираж, от 1 экземпляра
+        <input name="quantity" type="number" min="1" step="1" value="1" required>
+      </label>
+      <button type="submit">Рассчитать</button>
+    </form>
+    <output aria-live="polite"></output>
+  </main>
+  <script>
+    const form = document.querySelector("form");
+    const result = document.querySelector("output");
+    const item = form.elements.namedItem("item");
+    let version = 0;
+
+    form.elements.quantity.addEventListener("invalid", () => {
+      result.textContent = "Укажите целое количество от 1.";
+    });
+    form.addEventListener("input", () => {
+      version++;
+      result.textContent = "";
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const requestVersion = ++version;
+      const params = new URLSearchParams(new FormData(form));
+      const name = item.selectedOptions[0].textContent.split(" · ")[0];
+      let message;
+      try {
+        const response = await fetch(form.action + "?" + params);
+        if (response.status === 422) {
+          message = "Выберите изделие и укажите целое количество от 1.";
+        } else if (response.ok) {
+          const order = await response.json();
+          message = name + " · " + order.quantity + " шт. · " + order.total + " ₽";
+        } else {
+          message = "Расчёт недоступен. Попробуйте ещё раз.";
+        }
+      } catch {
+        message = "Нет связи с калькулятором.";
+      }
+      if (requestVersion === version) {
+        result.textContent = message;
+      }
+    });
+  </script>
+</body>
+</html>
